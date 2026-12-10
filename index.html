@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MADIKSAN CARE</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#16a34a">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:#f0fdf4;color:#111;padding:16px;padding-bottom:40px}
+.top{background:#16a34a;color:#fff;padding:16px;border-radius:16px;text-align:center}
+.top h1{margin:0;font-size:26px}.top p{margin:6px 0 0;opacity:.9}
+.card{background:#fff;border-radius:16px;padding:16px;margin-top:14px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.card h2{margin:0 0 8px;font-size:18px}
+.big{font-size:64px;font-weight:900;text-align:center;margin:8px 0;line-height:1}
+.unit{text-align:center;color:#666;margin-top:-6px}
+.btn{width:100%;padding:14px;border:0;border-radius:12px;font-size:17px;font-weight:800;cursor:pointer}
+.btn-green{background:#16a34a;color:#fff}.btn-red{background:#dc2626;color:#fff}.btn-dark{background:#111;color:#fff}
+.row{display:flex;gap:10px}.row .btn{flex:1}
+input{width:100%;padding:12px;border:2px solid #ddd;border-radius:10px;font-size:16px;margin:8px 0}
+.hasil{background:#f0fdf4;border:2px dashed #16a34a;border-radius:12px;padding:12px;margin-top:10px;font-size:15px;line-height:1.6}
+video{width:100%;border-radius:12px;background:#000;display:none}
+.note{font-size:13px;color:#666;line-height:1.5}
+.footer{text-align:center;color:#888;font-size:12px;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="top"><h1>❤️ MADIKSAN CARE</h1><p>Anti Kertas, Tekan & Ngomong<br>Desa Cirahab - Banyumas</p></div>
+
+<div class="card">
+<h2>1. CEK JANTUNG - Pakai Senter HP</h2>
+<p class="note">Tempel jari telunjuk ke kamera belakang + senter. Tekan MULAI, diam 15 detik.</p>
+<video id="vid" playsinline muted></video>
+<div class="big" id="bpm">--</div>
+<div class="unit">Detak / Menit</div>
+<div id="heartStatus" style="text-align:center;font-weight:700;margin:6px 0">Siap dicek</div>
+<button class="btn btn-green" id="btnHeart" onclick="mulaiJantung()">▶ MULAI CEK JANTUNG</button>
+<div id="hasilJantung"></div>
+</div>
+
+<div class="card">
+<h2>2. CEK LANGKAH - Jalan 40 Langkah</h2>
+<p class="note">Tekan MULAI, jalan di tempat / keliling 40 langkah. HP dipegang / di kantong.</p>
+<div class="big" id="stepCount">0</div>
+<div class="unit">Langkah</div>
+<div style="background:#eee;height:14px;border-radius:99px;overflow:hidden"><div id="bar" style="height:100%;width:0%;background:#16a34a"></div></div>
+<p style="text-align:center" id="stepStatus">Target: 40 langkah</p>
+<div class="row">
+<button class="btn btn-dark" onclick="mulaiLangkah()">▶ MULAI</button>
+<button class="btn btn-red" onclick="stopLangkah()">■ STOP</button>
+</div>
+<div id="hasilLangkah"></div>
+</div>
+
+<div class="card">
+<h2>3. CATAT WARGA</h2>
+<input id="nama" placeholder="Nama Warga... Contoh: Pak Madiksan">
+<input id="umur" type="number" placeholder="Umur... Contoh: 65">
+<button class="btn btn-green" onclick="simpan()">💾 SIMPAN & NGOMONG HASIL</button>
+<div id="hasilAkhir"></div>
+</div>
+
+<div class="footer">MADIKSAN CARE v1.0 - Cengkudu800mdpl<br>0 Token - Jalan di HP - Tanpa Internet</div>
+
+<script>
+let stream=null, track=null, raf=null, measuring=false, lastPeak=0, beats=[], startTime=0;
+let steps=0, lastAcc=0, listening=false, lastStepTime=0;
+
+function ngomong(teks){ try{ speechSynthesis.cancel(); let u=new SpeechSynthesisUtterance(teks); u.lang='id-ID'; speechSynthesis.speak(u);}catch(e){} }
+
+async function mulaiJantung(){
+ if(measuring){ stopJantung(); return; }
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+  let vid=document.getElementById('vid'); vid.srcObject=stream; vid.style.display='block'; await vid.play();
+  track=stream.getVideoTracks()[0];
+  try{ await track.applyConstraints({advanced:[{torch:true}]}) }catch(e){}
+  measuring=true; beats=[]; startTime=Date.now(); lastPeak=0;
+  document.getElementById('btnHeart').innerText='■ STOP - SELESAI'; document.getElementById('btnHeart').className='btn btn-red';
+  document.getElementById('heartStatus').innerText='Mengukur... Tempel jari, jangan goyang...';
+  ngomong('Cek jantung dimulai, tempel jari ke kamera, jangan goyang');
+  let canvas=document.createElement('canvas'); let ctx=canvas.getContext('2d'); let lastVal=0;
+  function loop(){
+   if(!measuring) return;
+   if(vid.videoWidth>0){ canvas.width=64; canvas.height=64; ctx.drawImage(vid,0,0,64,64); let d=ctx.getImageData(0,0,64,64).data; let r=0; for(let i=0;i<d.length;i+=4) r+=d[i]; r/= (d.length/4);
+    let now=Date.now();
+    if(r>lastVal+1.5 && now-lastPeak>400){ lastPeak=now; beats.push(now); let bpm=0; if(beats.length>1){ let diffs=[]; for(let i=1;i<beats.length;i++) diffs.push(beats[i]-beats[i-1]); let avg=diffs.reduce((a,b)=>a+b)/diffs.length; bpm=Math.round(60000/avg); } if(bpm>40&&bpm<180) document.getElementById('bpm').innerText=bpm; }
+    lastVal=r;
+    if(now-startTime>15000){ selesaiJantung(); return; }
+   }
+   raf=requestAnimationFrame(loop);
+  }
+  loop();
+ }catch(e){ alert('Kamera tidak bisa dibuka. Cek izin kamera di HP.'); }
+}
+function selesaiJantung(){
+ let bpmText=document.getElementById('bpm').innerText; let bpm=parseInt(bpmText);
+ stopJantung();
+ if(isNaN(bpm)){ document.getElementById('heartStatus').innerText='Gagal. Coba lagi, jari kurang nempel.'; return; }
+ let ket = bpm<60?'Rendah, istirahat dulu':bpm<=100?'NORMAL, Bagus!':bpm<=120?'Agak Cepat, istirahat':'TINGGI, Segera ke Puskesmas';
+ document.getElementById('heartStatus').innerText=ket;
+ document.getElementById('hasilJantung').innerHTML=`<div class="hasil"><b>HASIL JANTUNG:</b><br>Jantung: <b>${bpm} bpm</b><br>Status: <b>${ket}</b><br>Waktu: ${new Date().toLocaleString('id-ID')}</div>`;
+ ngomong(`Jantung ${bpm}, ${ket}`);
+}
+function stopJantung(){ measuring=false; if(raf) cancelAnimationFrame(raf); if(track){ try{ track.applyConstraints({advanced:[{torch:false}]}) }catch(e){} } if(stream){ stream.getTracks().forEach(t=>t.stop()); } document.getElementById('vid').style.display='none'; document.getElementById('btnHeart').innerText='▶ MULAI CEK JANTUNG'; document.getElementById('btnHeart').className='btn btn-green'; }
+
+function mulaiLangkah(){
+ if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function'){ DeviceMotionEvent.requestPermission().then(()=>{}).catch(()=>{}); }
+ steps=0; listening=true; document.getElementById('stepCount').innerText='0'; document.getElementById('bar').style.width='0%'; document.getElementById('stepStatus').innerText='Jalan sekarang...';
+ ngomong('Cek langkah dimulai, silahkan jalan 40 langkah');
+}
+function stopLangkah(){
+ listening=false; let ket = steps>=40?'TUNTAS 40 LANGKAH, Hebat!':steps>=20?'Lumayan, lanjut besok':'Kurang gerak, ayo jalan lagi';
+ document.getElementById('stepStatus').innerText=ket;
+ document.getElementById('hasilLangkah').innerHTML=`<div class="hasil"><b>HASIL LANGKAH:</b><br>Langkah: <b>${steps}</b><br>Status: <b>${ket}</b></div>`;
+ ngomong(`Langkah ${steps}, ${ket}`);
+}
+window.addEventListener('devicemotion', (e)=>{
+ if(!listening) return;
+ let a=e.accelerationIncludingGravity; if(!a) return;
+ let mag=Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z);
+ let now=Date.now();
+ if(mag>11.5 && now-lastStepTime>350){ lastStepTime=now; steps++; document.getElementById('stepCount').innerText=steps; document.getElementById('bar').style.width=Math.min(100, steps/40*100)+'%';
+  if(steps>=40){ stopLangkah(); }
+ }
+});
+
+function simpan(){
+ let nama=document.getElementById('nama').value||'Warga'; let umur=document.getElementById('umur').value||'-';
+ let bpm=document.getElementById('bpm').innerText;
+ let teks=`Hasil Madiksan Care. Nama ${nama}, umur ${umur} tahun. Jantung ${bpm} detak per menit. Langkah ${steps}. Terima kasih.`;
+ document.getElementById('hasilAkhir').innerHTML=`<div class="hasil"><b>✅ TERSIMPAN</b><br>Nama: ${nama}<br>Umur: ${umur}<br>Jantung: ${bpm} bpm<br>Langkah: ${steps}<br>${new Date().toLocaleString('id-ID')}</div>`;
+ ngomong(teks);
+}
+</script>
+</body>
+</html>
